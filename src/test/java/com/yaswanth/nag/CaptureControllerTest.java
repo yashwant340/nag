@@ -4,11 +4,35 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.yaswanth.nag.CaptureController.CaptureRequest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
+/** Runs against a throwaway Postgres, so Docker must be running. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Testcontainers
 class CaptureControllerTest {
-    private final CaptureStore store = new CaptureStore();
-    private final CaptureController controller = new CaptureController(store, "secret");
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+
+    @Autowired
+    private CaptureStore store;
+    @Autowired
+    private JdbcClient jdbc;
+    private CaptureController controller;
+
+    @BeforeEach
+    void startEmpty() {
+        jdbc.sql("TRUNCATE captures").update();
+        controller = new CaptureController(store, "secret");
+    }
 
     @Test
     void savesWhatWasSaid() {
@@ -42,5 +66,18 @@ class CaptureControllerTest {
         controller.capture("secret", new CaptureRequest("one", "mac"));
         controller.capture("secret", new CaptureRequest("two", "iphone"));
         assertEquals("two", store.latest().get(0).text());
+    }
+
+    @Test
+    void aNewStoreStillSeesOldCaptures() {
+        controller.capture("secret", new CaptureRequest("laundry", "mac"));
+        assertEquals("laundry", new CaptureStore(jdbc).latest().get(0).text());
+    }
+
+    @Test
+    void dropsCharactersPostgresCannotStore() {
+        controller.capture("secret", new CaptureRequest("lau\0ndry", null));
+        assertEquals("laundry", store.latest().get(0).text());
+        assertEquals("unknown", store.latest().get(0).source());
     }
 }
