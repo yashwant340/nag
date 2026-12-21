@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Nag</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 17px/1.5 system-ui; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+  ul { list-style: none; padding: 0; }
+  li { padding: .8rem 0; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
+  small { display: block; opacity: .7; }
+</style>
+<h1>What I heard</h1>
+<p id="status">Loading...</p>
+<ul id="list"></ul>
+<script>
+  const list = document.getElementById("list"), status = document.getElementById("status");
+  async function refresh() {
+    try {
+      const res = await fetch("/captures");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const items = await res.json();
+      status.textContent = items.length ? "" : "Nothing yet. Press your hotkey and say something.";
+      list.replaceChildren(...items.map(c => {
+        const li = document.createElement("li"), small = document.createElement("small");
+        li.textContent = c.text;
+        small.textContent = c.source + ", " + new Date(c.receivedAt).toLocaleTimeString();
+        li.append(small);
+        return li;
+      }));
+    } catch (e) { status.textContent = "Can't reach the backend (" + e.message + ")"; }
+  }
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</html>
