@@ -1,0 +1,20 @@
+# Nag's own Postgres. Only this Mac can connect, on port 5434.
+name: nag
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nag
+      POSTGRES_USER: nag
+      POSTGRES_PASSWORD: local-dev
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nag -d nag"]
+      interval: 2s
+      retries: 15
+volumes:
+  postgres-data:
